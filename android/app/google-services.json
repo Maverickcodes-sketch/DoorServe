@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "770952773944",
+    "project_id": "lspv-app",
+    "storage_bucket": "lspv-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:770952773944:android:26e1ee5b84a93af6b241cd",
+        "android_client_info": {
+          "package_name": "com.example.lspv"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "770952773944-dk286vf10e27n519ssniu7jitd6hq5gm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.lspv",
+            "certificate_hash": "2eb3517e2e771f286ff75269fabbfffb46458d21"
+          }
+        },
+        {
+          "client_id": "770952773944-nb95vm25gb50ibeflm55sitm494rcdsl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDae22EzvfM_39-oVvXrwIXoWFXSEao86A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "770952773944-nb95vm25gb50ibeflm55sitm494rcdsl.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "770952773944-k51ebushpil4fmco82uvl2fcu76uke7g.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.lspv"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
