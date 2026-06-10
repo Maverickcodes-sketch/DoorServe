@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../models/models.dart';
 import '../providers/state_providers.dart';
-import '../services/razorpay_service.dart';
 import '../utils/app_theme.dart';
+import 'user/booking_screen.dart';
 
 class ProviderProfileScreen extends ConsumerStatefulWidget {
   final ProviderModel provider;
@@ -15,52 +14,7 @@ class ProviderProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
-  late RazorpayService _razorpayService;
-
-  @override
-  void initState() {
-    super.initState();
-    _razorpayService = RazorpayService(
-      onSuccess: _handlePaymentSuccess,
-      onFailure: _handlePaymentError,
-      onExternalWallet: _handleExternalWallet,
-    );
-  }
-
-  @override
-  void dispose() {
-    _razorpayService.dispose();
-    super.dispose();
-  }
-
-  void _handlePaymentSuccess(PaymentSuccessResponse response) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Payment Success: ${response.paymentId}"), backgroundColor: Colors.green),
-    );
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Payment Failed: ${response.message}"), backgroundColor: Colors.red),
-    );
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("External Wallet Selected: ${response.walletName}")),
-    );
-  }
-
-  void _startPayment() {
-    _razorpayService.openCheckout(
-      amount: 500.0, // Fixed booking amount for now
-      name: "Service Pro",
-      description: "Booking ${widget.provider.name} for ${widget.provider.service}",
-      contact: "9876543210", // Should be user's contact
-      email: "user@example.com", // Should be user's email
-    );
-  }
-
+  
   void _showReviewSheet(BuildContext context) {
     final textController = TextEditingController();
     double rating = 5.0;
@@ -134,7 +88,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 0,
                 ),
-                onPressed: () {
+                onPressed: () async {
                   if (textController.text.isNotEmpty) {
                     final newReview = Review(
                       userName: "You",
@@ -142,17 +96,20 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                       rating: rating,
                       date: DateTime.now(),
                     );
-                    final currentReviews = ref.read(reviewsProvider(widget.provider.name));
-                    ref.read(reviewsProvider(widget.provider.name).notifier).state = [newReview, ...currentReviews];
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text("Thank you for your review!"),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: AppColors.primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    );
+                    
+                    await ref.read(databaseServiceProvider).addReview(widget.provider.uid, newReview);
+                    
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text("Thank you for your review!"),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      );
+                    }
                   }
                 },
                 child: const Text("Post Review", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -166,7 +123,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final reviews = ref.watch(reviewsProvider(widget.provider.name));
+    final reviewsAsync = ref.watch(providerReviewsProvider(widget.provider.uid));
 
     return Scaffold(
       body: CustomScrollView(
@@ -176,8 +133,10 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
                background: Hero(
-                tag: widget.provider.name,
-                child: Image.network(widget.provider.image, fit: BoxFit.cover),
+                tag: widget.provider.uid,
+                child: widget.provider.image.isNotEmpty 
+                    ? Image.network(widget.provider.image, fit: BoxFit.cover)
+                    : Container(color: Colors.grey.shade300, child: const Icon(Icons.person, size: 80)),
               ),
             ),
             leading: IconButton(
@@ -198,7 +157,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(widget.provider.name, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                          Text(widget.provider.service, style: const TextStyle(fontSize: 18, color: AppColors.primary, fontWeight: FontWeight.w500)),
+                          Text(widget.provider.serviceCategory, style: const TextStyle(fontSize: 18, color: AppColors.primary, fontWeight: FontWeight.w500)),
                         ],
                       ),
                       _infoBadge(widget.provider.isAvailable ? "Online" : "Away", widget.provider.isAvailable ? Colors.green : Colors.orange),
@@ -208,7 +167,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _statItem(Icons.star_rounded, "Rating", "${widget.provider.rating}"),
+                      _statItem(Icons.star_rounded, "Rating", "${widget.provider.rating.toStringAsFixed(1)}"),
                       _statItem(Icons.history_rounded, "Exp", widget.provider.experience),
                       _statItem(Icons.verified_rounded, "Jobs", "${widget.provider.jobsCompleted}"),
                     ],
@@ -231,7 +190,21 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  ...reviews.map((r) => _ReviewCard(review: r)),
+                  reviewsAsync.when(
+                    data: (reviews) {
+                      if (reviews.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16.0),
+                          child: Text("No reviews yet. Be the first to write one!", style: TextStyle(color: Colors.grey)),
+                        );
+                      }
+                      return Column(
+                        children: reviews.map((r) => _ReviewCard(review: r)).toList(),
+                      );
+                    },
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (err, stack) => Text("Error loading reviews: $err"),
+                  ),
                   const SizedBox(height: 100),
                 ],
               ),
@@ -240,9 +213,14 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _startPayment,
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => BookingScreen(provider: widget.provider)),
+          );
+        },
         label: const Text("Book Appointment"),
-        icon: const Icon(Icons.payment_rounded),
+        icon: const Icon(Icons.calendar_month_rounded),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
       ),
@@ -278,6 +256,7 @@ class _ReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

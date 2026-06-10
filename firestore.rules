@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() &&
+             request.auth.uid == uid;
+    }
+
+    // USERS
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+
+      allow create, update: if isOwner(userId);
+
+      allow delete: if false;
+    }
+
+    // PROVIDERS
+    match /providers/{providerId} {
+
+      // Anyone can browse providers
+      allow read: if true;
+
+      // Provider can create own profile
+      allow create: if isOwner(providerId);
+
+      // Provider can update own profile
+      allow update: if isOwner(providerId);
+
+      allow delete: if false;
+
+      // REVIEWS
+      match /reviews/{reviewId} {
+
+        // Anyone can read reviews
+        allow read: if true;
+
+        // Logged-in users can add reviews
+        allow create: if isAuthenticated();
+
+        allow update, delete: if false;
+      }
+    }
+
+    // BOOKINGS
+    match /bookings/{bookingId} {
+
+      allow read: if isAuthenticated() &&
+        (
+          resource.data.userId == request.auth.uid ||
+          resource.data.providerId == request.auth.uid
+        );
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid;
+
+      allow update: if isAuthenticated() &&
+        (
+          resource.data.userId == request.auth.uid ||
+          resource.data.providerId == request.auth.uid
+        );
+
+      allow delete: if false;
+    }
+
+    // PAYMENTS
+    match /payments/{paymentId} {
+
+      allow read: if isAuthenticated() &&
+        (
+          resource.data.userId == request.auth.uid ||
+          resource.data.providerId == request.auth.uid
+        );
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // NOTIFICATIONS
+    match /notifications/{notificationId} {
+
+      allow read, update: if isAuthenticated() &&
+        resource.data.receiverId == request.auth.uid;
+
+      allow create: if isAuthenticated();
+
+      allow delete: if false;
+    }
+  }
+}

@@ -15,12 +15,7 @@ class ProviderScreen extends ConsumerWidget {
     final search = ref.watch(searchProvider);
     final selectedTab = ref.watch(providerTabProvider);
     final favorites = ref.watch(favoritesProvider);
-
-    final filtered = providers.where((p) {
-      final matchesSearch = p.service == service.name && p.name.toLowerCase().contains(search.toLowerCase());
-      if (selectedTab == 1) return matchesSearch && favorites.contains(p.name);
-      return matchesSearch;
-    }).toList();
+    final providersAsync = ref.watch(dynamicProvidersProvider);
 
     return Scaffold(
       appBar: PremiumAppBar(
@@ -43,10 +38,27 @@ class ProviderScreen extends ConsumerWidget {
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: filtered.length,
-              itemBuilder: (context, index) => ProviderCard(provider: filtered[index]),
+            child: providersAsync.when(
+              data: (providersList) {
+                final filtered = providersList.where((p) {
+                  final matchesSearch = p.serviceCategory.toLowerCase() == service.name.toLowerCase() &&
+                      p.name.toLowerCase().contains(search.toLowerCase());
+                  if (selectedTab == 1) return matchesSearch && favorites.contains(p.uid);
+                  return matchesSearch;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text("No experts found.", style: TextStyle(color: Colors.grey)));
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) => ProviderCard(provider: filtered[index]),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => Center(child: Text("Error: $err")),
             ),
           ),
         ],
@@ -74,34 +86,17 @@ class ProviderCard extends ConsumerStatefulWidget {
 class _ProviderCardState extends ConsumerState<ProviderCard> {
   final bool _isPressed = false;
 
-  void _showCallingSnackbar() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.call, color: Colors.white),
-            const SizedBox(width: 12),
-            Text("Connecting to ${widget.provider.name}..."),
-          ],
-        ),
-        backgroundColor: AppColors.primary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = widget.provider;
-    final isFav = ref.watch(favoritesProvider).contains(p.name);
+    final isFav = ref.watch(favoritesProvider).contains(p.uid);
 
     return AnimatedScale(
       scale: _isPressed ? 0.98 : 1.0,
       duration: const Duration(milliseconds: 100),
       child: Card(
         margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProviderProfileScreen(provider: p))),
@@ -110,8 +105,13 @@ class _ProviderCardState extends ConsumerState<ProviderCard> {
             child: Row(
               children: [
                 Hero(
-                  tag: p.name,
-                  child: CircleAvatar(radius: 32, backgroundImage: NetworkImage(p.image)),
+                  tag: p.uid,
+                  child: CircleAvatar(
+                    radius: 32,
+                    backgroundImage: p.image.isNotEmpty
+                        ? NetworkImage(p.image)
+                        : const NetworkImage("https://randomuser.me/api/portraits/lego/1.jpg"),
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -119,14 +119,17 @@ class _ProviderCardState extends ConsumerState<ProviderCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           const Icon(Icons.star_rounded, color: Colors.orange, size: 18),
                           const SizedBox(width: 4),
-                          Text("${p.rating}", style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text("${p.rating.toStringAsFixed(1)}", style: const TextStyle(fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 12),
+                          Text("₹${p.fee}", style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
@@ -152,9 +155,9 @@ class _ProviderCardState extends ConsumerState<ProviderCard> {
                       onPressed: () {
                         final favs = {...ref.read(favoritesProvider)};
                         if (isFav) {
-                          favs.remove(p.name);
+                          favs.remove(p.uid);
                         } else {
-                          favs.add(p.name);
+                          favs.add(p.uid);
                         }
                         ref.read(favoritesProvider.notifier).state = favs;
                       },
@@ -167,8 +170,8 @@ class _ProviderCardState extends ConsumerState<ProviderCard> {
                         minimumSize: const Size(80, 36),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      onPressed: _showCallingSnackbar,
-                      child: const Text("Call", style: TextStyle(fontWeight: FontWeight.bold)),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProviderProfileScreen(provider: p))),
+                      child: const Text("Book", style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

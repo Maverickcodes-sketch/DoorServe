@@ -1,46 +1,119 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-// Background message handler
 @pragma('vm:entry-point')
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint("Handling a background message: ${message.messageId}");
+Future<void> firebaseMessagingBackgroundHandler(
+    RemoteMessage message) async {
+  debugPrint(
+      "Handling a background message: ${message.messageId}");
 }
 
 class MessagingService {
-  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  static final FirebaseMessaging _fcm =
+      FirebaseMessaging.instance;
+
+  static final FlutterLocalNotificationsPlugin
+      _localNotifications =
+      FlutterLocalNotificationsPlugin();
+
+  static const AndroidNotificationChannel _channel =
+      AndroidNotificationChannel(
+    'high_importance_channel',
+    'High Importance Notifications',
+    description: 'This channel is used for important notifications',
+    importance: Importance.max,
+  );
 
   Future<void> init() async {
-    // Request permission for iOS/Web
-    NotificationSettings settings = await _fcm.requestPermission(
+    // Request permission
+    NotificationSettings settings =
+        await _fcm.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      debugPrint('User granted permission');
-    } else {
-      debugPrint('User declined or has not accepted permission');
-    }
+    debugPrint(
+        'Permission Status: ${settings.authorizationStatus}');
 
-    // Get FCM Token
+    // Initialize local notifications
+    const AndroidInitializationSettings androidSettings =
+        AndroidInitializationSettings(
+            '@mipmap/ic_launcher');
+
+    const InitializationSettings initSettings =
+        InitializationSettings(
+      android: androidSettings,
+    );
+
+    await _localNotifications.initialize(
+      initSettings,
+    );
+
+    // Create Android channel
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(_channel);
+
+    // Get FCM token
     String? token = await _fcm.getToken();
-    debugPrint("FCM Token: $token");
 
-    // Handle foreground messages
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      debugPrint('Got a message whilst in the foreground!');
-      debugPrint('Message data: ${message.data}');
-        if (message.notification != null) {
-          debugPrint(
-              "Title: ${message.notification!.title}");
-          debugPrint(
-              "Body: ${message.notification!.body}");
+    debugPrint("FCM TOKEN:");
+    debugPrint(token);
+
+    // Foreground messages
+    FirebaseMessaging.onMessage.listen(
+      (RemoteMessage message) async {
+        debugPrint(
+            'Received foreground notification');
+
+        RemoteNotification? notification =
+            message.notification;
+
+        if (notification != null) {
+          await _localNotifications.show(
+            notification.hashCode,
+            notification.title,
+            notification.body,
+            NotificationDetails(
+              android: AndroidNotificationDetails(
+                _channel.id,
+                _channel.name,
+                channelDescription:
+                    _channel.description,
+                importance: Importance.max,
+                priority: Priority.high,
+                icon: '@mipmap/ic_launcher',
+              ),
+            ),
+          );
         }
-    });
+      },
+    );
 
-    // Set background handler
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    // App opened from notification
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (RemoteMessage message) {
+        debugPrint(
+            'Notification clicked: ${message.messageId}');
+      },
+    );
+
+    // Background handler
+    FirebaseMessaging.onBackgroundMessage(
+      firebaseMessagingBackgroundHandler,
+    );
+
+    // App launched from terminated state
+    RemoteMessage? initialMessage =
+        await FirebaseMessaging.instance
+            .getInitialMessage();
+
+    if (initialMessage != null) {
+      debugPrint(
+          'Opened from terminated notification');
+    }
   }
 }

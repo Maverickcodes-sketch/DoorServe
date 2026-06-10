@@ -11,53 +11,90 @@ class ServiceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    debugPrint("SERVICE SCREEN BUILDING");
+
     return Scaffold(
       appBar: PremiumAppBar(
         title: "Explore Services",
         actions: [
           IconButton(
-            icon: Icon(ref.watch(themeModeProvider) == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
-            onPressed: () => ref.read(themeModeProvider.notifier).state =
-            ref.read(themeModeProvider) == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+            icon: Icon(
+              ref.watch(themeModeProvider) == ThemeMode.dark
+                  ? Icons.light_mode
+                  : Icons.dark_mode,
+            ),
+            onPressed: () {
+              ref.read(themeModeProvider.notifier).state =
+              ref.read(themeModeProvider) == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+            },
           ),
           IconButton(
             icon: const Icon(Icons.person_outline),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ProfileScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),
-      body: GridView.builder(
+
+      body: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: services.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 0.9,
-        ),
+
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+
         itemBuilder: (context, index) {
           final service = services[index];
-          return GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProviderScreen(service: service))),
-            child: Card(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Hero(
-                    tag: service.name,
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: CircleAvatar(radius: 35, backgroundImage: NetworkImage(service.image)),
+
+          return Card(
+            elevation: 4,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+
+              leading: Hero(
+                tag: service.name,
+                child: CircleAvatar(
+                  radius: 30,
+                  backgroundImage: NetworkImage(service.image),
+                ),
+              ),
+
+              title: Text(
+                service.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
+              ),
+
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                size: 18,
+              ),
+
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProviderScreen(
+                      service: service,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(service.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                ],
-              ),
+                );
+              },
             ),
           );
         },
